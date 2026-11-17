@@ -1,0 +1,56 @@
+{
+ "login"        : "",
+ "senha"        : "",
+ "clientId"     : "",
+ "broker"       : "",
+ "usuario"      : "",
+ "password"     : "",
+ "update"       : "",
+ "lumni"        : { 
+  "preset"       : 0,
+  "alert"        : 1
+  },
+ "pump"         : {
+  "hour"        : [0,480],
+  "mood"        : "auto",
+  "state"       : false
+ },
+ "plant"        : {
+  "hour"        : [0,480],
+  "mood"        : "auto",
+  "state"       : false
+ },
+ "fish"         : {
+  "hour"        : [0,480],
+  "mood"        : "auto",
+  "state"       : false
+ },
+ "heater"    : {
+  "state"       : false, 
+  "hs"          : 0.5,
+  "setpoint"    : 25
+ },
+ "pinos"        : [16,17,18,19,13,33],
+ "topgeral"     : "MintoJazz/tccAuto/",
+ "topSubs"      : [
+                  "status/heater",
+                  "status/pump",
+                  "status/plant",
+                  "status/fish",
+                  "status/lumni",
+                  "set/heater/state",
+                  "set/heater/hs",
+                  "set/heater/setpoint",
+                  "set/pump/hour",
+                  "set/pump/mood",
+                  "set/pump/state",
+                  "set/plant/mood",
+                  "set/plant/state",
+                  "set/plant/hour",
+                  "set/fish/hour",
+                  "set/fish/state",
+                  "set/fish/mood",
+                  "set/lumni/preset",
+                  "set/lumni/alert"
+                  ]
+}

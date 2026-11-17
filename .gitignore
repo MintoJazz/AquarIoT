@@ -1,0 +1,23 @@
+# Ambiente virtual e Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Configurações locais com senhas (Wi-Fi, Broker MQTT)
+sets.json
+secrets.py
+.env
+
+# VS Code (mantenha .vscode/settings.json se quiser versionar os paths do Pylance)
+.vscode/*
+!.vscode/settings.json
+
+# Binários e firmwares baixados localmente
+*.bin
+*.elf
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
