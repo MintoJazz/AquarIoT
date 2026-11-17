@@ -1,120 +1,109 @@
-from json import dump, dumps, load
+import json
 from time import localtime, mktime, ticks_ms
 
 from ds18x20 import DS18X20
 from machine import ADC, Pin
-from ntptime import settime
 from onewire import OneWire
-from umqtt.simple import MQTTClient
 
-from sets import RETA, Wifi
+from sets import RETA
+from src.mqtt import MQTTAquario
 
-####################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################
-""" CALLBACK """
+print("--- Iniciando MAIN.PY ---")
 
-with open('sets.json','r') as arq:
-    dados = load(arq)
+####################################################################################################
+""" CONFIGURAÇÕES E MQTT """
+####################################################################################################
 
-sub_geral = dados['topgeral'] + 'sub/'
-pub_geral = dados['topgeral'] + 'pub/'
+with open('sets.json', 'r') as arq:
+    dados = json.load(arq)
 
-def process(tpc,msg):
-    global client, dados, sub_geral, pub_geral
+# Inicializa o cliente MQTT com a classe especializada do AquarIoT
+topicos_completos = [dados['topgeral'] + 'sub/' + t for t in dados["topSubs"]]
+mqtt = MQTTAquario(
+    client_id=dados['usuario'],
+    broker=dados['broker'],
+    topicos_sub=topicos_completos
+)
 
-    topic = tpc.decode().replace(sub_geral,'').split('/')
-    message = msg.decode()
+mqtt.conectar_e_inscrever()
 
-    if topic[0] == 'set' and dados[topic[1]][topic[2]] != message:
-        dados[topic[1]][topic[2]] = eval(message) if topic[2] == 'hour' else (message if topic[2] == 'state' and message == 'auto' else int(message))
-        with open('sets.json','w') as arq:
-            dump(dados,arq)
+####################################################################################################
+""" VARIÁVEIS AUXILIARES E PINOS """
+####################################################################################################
 
-    elif topic[0] == 'status':
-        pub_stat = pub_geral + (f'status/{topic[1]}/{message}' if message != 'all' else 'status/all')
-        client.publish(pub_stat.encode(),(str(dados[message]) if message != 'all' else dados.dumps()).encode())
-
-####################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################
-""" VARTIÁVEIS AUXILIARES E PINOS""" 
-
-futuro = [ticks_ms(),ticks_ms()]
-
-ppf = ['plant','fish','pump','heater']
-
+futuro = [ticks_ms(), ticks_ms()]
+ppf = ['plant', 'fish', 'pump', 'heater']
 gpio = []
 
-for index,pino in enumerate(dados['pinos']): gpio.append(Pin(pino,Pin.OUT if index <= 3 else Pin.IN))
+# Configura os GPIOs: Pinos 0 a 3 são saída (atuadores), o resto é entrada (sensores)
+for index, pino in enumerate(dados['pinos']): 
+    gpio.append(Pin(pino, Pin.OUT if index <= 3 else Pin.IN))
 
+# Configura o sensor de temperatura DS18X20 (usa o quinto pino da lista de GPIOs)
 rd = DS18X20(OneWire(gpio[4]))
 ins = rd.scan()
 
+# Configura o sensor de luminosidade LDR (usa o sexto pino)
 ldr = ADC(gpio[5])
 ldr.atten(ADC.ATTN_11DB)
-
-luz_preset = [1,1.75,2.5]
+luz_preset = [1, 1.75, 2.5]
 
 reads = {
-    "temperature"   : 0,
-    "light"         : 0
+    "temperature": 0,
+    "light": 0
 }
 
-####################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################
-""" WIFI, HORA E MQTT """
+####################################################################################################
+""" LÓGICA DE HORÁRIOS INICIAL """
+####################################################################################################
 
-Wifi(dados["login"],dados["senha"])
-
-settime()
 data = localtime(mktime(localtime()) + -3*3600)
 tempo = data[3] * 60 + data[4]
 reta = []
 
-for i in range(0,3): reta.append(RETA(dados[ppf[i]]['hour'][0],dados[ppf[i]]['hour'][1]))
+for i in range(3): 
+    reta.append(RETA(dados[ppf[i]]['hour'][0], dados[ppf[i]]['hour'][1]))
 
-client = MQTTClient(dados['usuario'],dados['broker'])
-client.set_callback(process)
-client.connect()
-for i in dados["topSubs"]:
-    print(sub_geral + i)
-    client.subscribe((sub_geral + i).encode())
+####################################################################################################
+""" LOOP PRINCIPAL """
+####################################################################################################
 
 while True:
-    client.check_msg()
+    # Processa mensagens recebidas do MQTT (executa a lógica que está na classe MQTTAquario)
+    mqtt.checar_mensagens()
 
-    ####################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################
     """ LEITURAS E ATUALIZAÇÕES """
-
     if ticks_ms() > futuro[0]:
         data = localtime(mktime(localtime()) + -3*3600)
         tempo = data[3] * 60 + data[4]
+        
         rd.convert_temp()
         reads['temperature'] = rd.read_temp(ins[0])
-        reads['light'] = round((ldr.read()/4095) * 3.3,2)
+        reads['light'] = round((ldr.read()/4095) * 3.3, 2)
+        
         print(reads['light'])
-        client.publish((pub_geral + 'temp').encode(),dumps(reads).encode())
+        
+        mqtt.publicar(dados['topgeral'] + 'pub/' + 'temp', json.dumps(reads))
         futuro[0] = ticks_ms() + dados['update']
 
-    ####################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################
-    """ LÓGICAS DE ATIVAÇÃO E PROCESSAMENTO"""
-
-    """ AQUECEDOR - CONTROLE """
-
+    """ LÓGICAS DE ATIVAÇÃO E PROCESSAMENTO """
+    
+    # AQUECEDOR - CONTROLE
     if reads['temperature'] - dados['heater']['hs'] < dados['heater']['setpoint']:
         dados['heater']['state'] = False
     if reads['temperature'] + dados['heater']['hs'] > dados['heater']['setpoint']:
         dados['heater']['state'] = True
 
-    """ HORÁRIOS """
+    # HORÁRIOS (Luz de Planta, Luz de Peixe, Bomba)
+    for i in range(3): 
+        dados[ppf[i]]['state'] = dados[ppf[i]]['mood'] if dados[ppf[i]]['mood'] != 'auto' else (True if reta[i].valor(tempo) <= reta[i].periodo else False)
 
-    for i in range(3): dados[ppf[i]]['state'] = dados[ppf[i]]['mood'] if dados[ppf[i]]['mood'] != 'auto' else (True if reta[i].valor(tempo) <= reta[i].periodo else False)
-
-    """ LUZ EXTERNA - ALERTA"""
-
+    # LUZ EXTERNA - ALERTA
     if reads['light'] <= luz_preset[dados['lumni']['preset']] and ticks_ms() > futuro[1]:
-        client.publish((pub_geral + 'lumni/light').encode(),'alert'.encode())
+        mqtt.publicar(dados['topgeral'] + 'pub/' + 'lumni/light', 'alert')
         futuro[1] = ticks_ms() + (dados['lumni']['alert'] * 60000)
 
-
-    ####################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################
-    """ ATIVAÇÕES """  
-
+    """ ATIVAÇÕES DE HARDWARE """  
     for i in range(4): 
-        if gpio[i].value() != dados[ppf[i]]['state']: gpio[i].value(dados[ppf[i]]['state'])
+        if gpio[i].value() != dados[ppf[i]]['state']: 
+            gpio[i].value(dados[ppf[i]]['state'])
