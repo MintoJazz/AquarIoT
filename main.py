@@ -1,11 +1,13 @@
-from machine import Pin, ADC
-from sets import Wifi, RETA
-from umqtt.simple import MQTTClient
+from json import dump, dumps, load
+from time import localtime, mktime, ticks_ms
+
 from ds18x20 import DS18X20
-from onewire import OneWire
-from time import ticks_ms, localtime, mktime
-from json import load, dump, dumps
+from machine import ADC, Pin
 from ntptime import settime
+from onewire import OneWire
+from umqtt.simple import MQTTClient
+
+from sets import RETA, Wifi
 
 ####################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################
 """ CALLBACK """
@@ -40,8 +42,7 @@ ppf = ['plant','fish','pump','heater']
 
 gpio = []
 
-for i in range(0,6):
-    gpio.append(Pin(dados['pinos'][i],Pin.OUT if i <= 3 else Pin.IN))
+for index,pino in enumerate(dados['pinos']): gpio.append(Pin(pino,Pin.OUT if index <= 3 else Pin.IN))
 
 rd = DS18X20(OneWire(gpio[4]))
 ins = rd.scan()
@@ -103,7 +104,7 @@ while True:
 
     """ HORÁRIOS """
 
-    for i in range(0,3): dados[ppf[i]]['state'] = dados[ppf[i]]['mood'] if dados[ppf[i]]['mood'] != 'auto' else (True if reta[i].valor(tempo) <= reta[i].periodo else False)
+    for i in range(3): dados[ppf[i]]['state'] = dados[ppf[i]]['mood'] if dados[ppf[i]]['mood'] != 'auto' else (True if reta[i].valor(tempo) <= reta[i].periodo else False)
 
     """ LUZ EXTERNA - ALERTA"""
 
@@ -115,6 +116,5 @@ while True:
     ####################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################################
     """ ATIVAÇÕES """  
 
-    for i in range(0,4):
-        if gpio[i].value() != dados[ppf[i]]['state']:
-            gpio[i].value(dados[ppf[i]]['state'])
+    for i in range(4): 
+        if gpio[i].value() != dados[ppf[i]]['state']: gpio[i].value(dados[ppf[i]]['state'])
