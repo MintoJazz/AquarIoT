@@ -1,0 +1,57 @@
+{
+  "atuadores": {
+    "plant": {
+      "modelo": "atuador_digital",
+      "conexao": {
+        "tipo": "gpio",
+        "pino": 16,
+        "modo": "OUT"
+      }
+    },
+    "fish": {
+      "modelo": "atuador_digital",
+      "conexao": {
+        "tipo": "gpio",
+        "pino": 17,
+        "modo": "OUT"
+      }
+    },
+    "pump": {
+      "modelo": "atuador_digital",
+      "conexao": {
+        "tipo": "gpio",
+        "pino": 18,
+        "modo": "OUT"
+      }
+    },
+    "heater": {
+      "modelo": "atuador_digital",
+      "conexao": {
+        "tipo": "gpio",
+        "pino": 19,
+        "modo": "OUT"
+      }
+    }
+  },
+  "sensores": {
+    "temperature": {
+      "modelo": "ds18x20",
+      "conexao": {
+        "tipo": "onewire",
+        "pino": 13
+      }
+    },
+    "light": {
+      "modelo": "ldr",
+      "conexao": {
+        "tipo": "adc",
+        "pino": 33,
+        "atenuacao": "11DB"
+      },
+      "params": {
+        "resolucao": 4095,
+        "tensao_ref": 3.3
+      }
+    }
+  }
+}
